@@ -511,6 +511,20 @@ impl VehicleMerger {
         for res in resources {
             source_names.push(res.name.clone());
             
+            // Extract modelNames from vehicles.meta to normalize casing in carvariations/carcols
+            let mut model_name_map = HashMap::new();
+            for file in &res.files {
+                if file.name.to_lowercase() == "vehicles.meta" {
+                    if let Ok(content) = fs::read_to_string(&file.path) {
+                        let re = Regex::new(r"(?i)<modelName>\s*([^<\s]+)\s*</modelName>").unwrap();
+                        for cap in re.captures_iter(&content) {
+                            let exact_name = cap[1].to_string();
+                            model_name_map.insert(exact_name.to_lowercase(), exact_name);
+                        }
+                    }
+                }
+            }
+
             // Pair and remap all carcols.meta/carvariations.meta files in this resource
             let mut remapped_paths = HashMap::new();
             let carcols_files: Vec<&crate::scanner::ScannedFile> = res.files.iter()
@@ -526,12 +540,27 @@ impl VehicleMerger {
                         && Path::new(&f.path).parent() == cc_parent
                 });
 
-                if let Ok(cc_content) = fs::read_to_string(cc_path) {
-                    let cv_content = if let Some(cv_file) = carvariations_file {
+                if let Ok(mut cc_content) = fs::read_to_string(cc_path) {
+                    let mut cv_content = if let Some(cv_file) = carvariations_file {
                         fs::read_to_string(&cv_file.path).unwrap_or_default()
                     } else {
                         String::new()
                     };
+
+                    // Normalize casing in carvariations and carcols based on vehicles.meta modelName casing
+                    for (lower_name, exact_name) in &model_name_map {
+                        // Normalize <modelName> in carvariations.meta
+                        let re_cv = Regex::new(&format!(r"(?i)(<modelName>\s*){}(\s*</modelName>)", regex::escape(lower_name))).unwrap();
+                        cv_content = re_cv.replace_all(&cv_content, |caps: &regex::Captures| {
+                            format!("{}{}{}", &caps[1], exact_name, &caps[2])
+                        }).to_string();
+
+                        // Normalize <name> in carcols.meta (siren name must match vehicle modelName)
+                        let re_cc_name = Regex::new(&format!(r"(?i)(<name>\s*){}(\s*</name>)", regex::escape(lower_name))).unwrap();
+                        cc_content = re_cc_name.replace_all(&cc_content, |caps: &regex::Captures| {
+                            format!("{}{}{}", &caps[1], exact_name, &caps[2])
+                        }).to_string();
+                    }
 
                     let (new_cc, new_cv) = remap_conflicts(
                         &cc_content,
@@ -550,6 +579,28 @@ impl VehicleMerger {
                         let cv_temp_path = temp_remap_dir.join(format!("{}_cv_{}.meta", res.name, idx));
                         fs::write(&cv_temp_path, &new_cv)?;
                         remapped_paths.insert(Path::new(&cv_file.path).to_path_buf(), cv_temp_path);
+                    }
+                }
+            }
+
+            // Normalize any unpaired carvariations.meta files as well
+            let cv_files: Vec<&crate::scanner::ScannedFile> = res.files.iter()
+                .filter(|f| f.name.to_lowercase() == "carvariations.meta")
+                .collect();
+
+            for (idx, cv_file) in cv_files.into_iter().enumerate() {
+                let cv_path = Path::new(&cv_file.path);
+                if !remapped_paths.contains_key(cv_path) {
+                    if let Ok(mut cv_content) = fs::read_to_string(cv_path) {
+                        for (lower_name, exact_name) in &model_name_map {
+                            let re_cv = Regex::new(&format!(r"(?i)(<modelName>\s*){}(\s*</modelName>)", regex::escape(lower_name))).unwrap();
+                            cv_content = re_cv.replace_all(&cv_content, |caps: &regex::Captures| {
+                                format!("{}{}{}", &caps[1], exact_name, &caps[2])
+                            }).to_string();
+                        }
+                        let cv_temp_path = temp_remap_dir.join(format!("{}_unpaired_cv_{}.meta", res.name, idx));
+                        fs::write(&cv_temp_path, &cv_content)?;
+                        remapped_paths.insert(cv_path.to_path_buf(), cv_temp_path);
                     }
                 }
             }

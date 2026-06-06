@@ -511,15 +511,22 @@ impl VehicleMerger {
         for res in resources {
             source_names.push(res.name.clone());
             
-            // Check if resource has carcols.meta and/or carvariations.meta to pre-remap conflicts
-            let carcols_file = res.files.iter().find(|f| f.name.to_lowercase() == "carcols.meta");
-            let carvariations_file = res.files.iter().find(|f| f.name.to_lowercase() == "carvariations.meta");
+            // Pair and remap all carcols.meta/carvariations.meta files in this resource
+            let mut remapped_paths = HashMap::new();
+            let carcols_files: Vec<&crate::scanner::ScannedFile> = res.files.iter()
+                .filter(|f| f.name.to_lowercase() == "carcols.meta")
+                .collect();
 
-            let mut remapped_carcols = None;
-            let mut remapped_carvars = None;
+            for (idx, cc_file) in carcols_files.into_iter().enumerate() {
+                let cc_path = Path::new(&cc_file.path);
+                let cc_parent = cc_path.parent();
 
-            if let Some(cc_file) = carcols_file {
-                if let Ok(cc_content) = fs::read_to_string(&cc_file.path) {
+                let carvariations_file = res.files.iter().find(|f| {
+                    f.name.to_lowercase() == "carvariations.meta"
+                        && Path::new(&f.path).parent() == cc_parent
+                });
+
+                if let Ok(cc_content) = fs::read_to_string(cc_path) {
                     let cv_content = if let Some(cv_file) = carvariations_file {
                         fs::read_to_string(&cv_file.path).unwrap_or_default()
                     } else {
@@ -534,15 +541,15 @@ impl VehicleMerger {
                         &mut next_kit_id,
                         &mut next_siren_id,
                     );
-                    
-                    let cc_temp_path = temp_remap_dir.join(format!("{}_carcols.meta", res.name));
-                    fs::write(&cc_temp_path, &new_cc)?;
-                    remapped_carcols = Some(cc_temp_path);
 
-                    if carvariations_file.is_some() {
-                        let cv_temp_path = temp_remap_dir.join(format!("{}_carvariations.meta", res.name));
+                    let cc_temp_path = temp_remap_dir.join(format!("{}_cc_{}.meta", res.name, idx));
+                    fs::write(&cc_temp_path, &new_cc)?;
+                    remapped_paths.insert(cc_path.to_path_buf(), cc_temp_path);
+
+                    if let Some(cv_file) = carvariations_file {
+                        let cv_temp_path = temp_remap_dir.join(format!("{}_cv_{}.meta", res.name, idx));
                         fs::write(&cv_temp_path, &new_cv)?;
-                        remapped_carvars = Some(cv_temp_path);
+                        remapped_paths.insert(Path::new(&cv_file.path).to_path_buf(), cv_temp_path);
                     }
                 }
             }
@@ -571,10 +578,8 @@ impl VehicleMerger {
                     }
                 } else if file.relative_path.ends_with(".meta") {
                     let meta_name = file.name.to_lowercase();
-                    let final_path = if meta_name == "carcols.meta" && remapped_carcols.is_some() {
-                        remapped_carcols.clone().unwrap()
-                    } else if meta_name == "carvariations.meta" && remapped_carvars.is_some() {
-                        remapped_carvars.clone().unwrap()
+                    let final_path = if let Some(remapped_path) = remapped_paths.get(src_path) {
+                        remapped_path.clone()
                     } else {
                         src_path.to_path_buf()
                     };

@@ -11,7 +11,7 @@ export const translations: Record<string, Record<string, string>> = {
     title: "Dexta Toolkit",
     subtitle: "FiveM Resource Toolkit",
     builtWith: "Dexta Software",
-    version: "v0.2.0",
+    version: "v0.2.1",
     welcome: "Welcome to Dexta Toolkit 👋",
     welcomeSub: "Powerful tools for building, analyzing, and optimizing FiveM resources.",
     totalResources: "Total Resources",
@@ -197,7 +197,7 @@ export const translations: Record<string, Record<string, string>> = {
     activityExport: "Build exported for {name}",
     reportExportSuccess: "Report successfully exported to: {path}",
     reportExportFailed: "Export failed: {message}",
-    // v0.2.0 Features
+    // v0.2.1 Features
     vehicleEditor: "Vehicle Editor",
     editorDesc: "Tweak vehicle physics handling parameters and swap engine sound hashes visually.",
     selectVehicleToEdit: "Select a resource folder to configure...",
@@ -235,7 +235,7 @@ export const translations: Record<string, Record<string, string>> = {
     title: "Dexta Toolkit",
     subtitle: "FiveM Kaynak Aracı",
     builtWith: "Dexta Software",
-    version: "v0.2.0",
+    version: "v0.2.1",
     welcome: "Dexta Toolkit'e Hoş Geldiniz 👋",
     welcomeSub: "FiveM kaynaklarını oluşturmak, analiz etmek ve optimize etmek için güçlü araçlar.",
     totalResources: "Toplam Kaynak",
@@ -421,7 +421,7 @@ export const translations: Record<string, Record<string, string>> = {
     activityExport: "{name} için paket oluşturuldu",
     reportExportSuccess: "Rapor başarıyla şuraya dışa aktarıldı: {path}",
     reportExportFailed: "Dışa aktarma başarısız oldu: {message}",
-    // v0.2.0 Features
+    // v0.2.1 Features
     vehicleEditor: "Araç Editörü",
     editorDesc: "Araç sürüş fiziklerini (handling) görsel olarak düzenleyin ve motor seslerini değiştirin.",
     selectVehicleToEdit: "Yapılandırılacak kaynak klasörünü seçin...",
